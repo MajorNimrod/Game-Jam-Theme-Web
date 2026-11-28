@@ -100,6 +100,8 @@ Docker is being installed on my laptop (its on my desktop and im not home until 
 
    There should be a  menu on the top right with buttons that use the REST calls (such as Delete all. undo, redo, etc. On top of that, I'd like there to be a little notificaiton that pops up when it saves to MongoDB"
 
+9. "This looks solid. Lets commit and do the README."
+
 ## Runtime model prompts (Ollama)
 Both models run locally in the `ollama` container. The source of truth is [app/ai.py](app/ai.py).
 
