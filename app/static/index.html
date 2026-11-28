@@ -2,17 +2,66 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Game Jam Idea Board</title>
+  <link rel="stylesheet" href="/style.css">
+  <!-- vis-network draws the graph. Pinned version, standalone build (includes its CSS). -->
+  <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
 </head>
 <body>
-  <h1>Game Jam Idea Board</h1>
-  <p id="status">Checking server...</p>
-  <script>
-    // Placeholder until Step 3: proves the page can call the API with AJAX.
-    fetch("/api/health")
-      .then(r => r.json())
-      .then(d => document.getElementById("status").textContent = "Server: " + d.status + ", Mongo: " + d.mongo)
-      .catch(e => document.getElementById("status").textContent = "Server unreachable: " + e);
-  </script>
+  <header>
+    <h1>Game Jam Idea Board</h1>
+    <form id="theme-form" novalidate>
+      <input id="theme-input" type="text" maxlength="80" autocomplete="off"
+             placeholder="Type a jam theme, e.g. &quot;Only one&quot;">
+      <button id="theme-submit" type="submit">Add theme</button>
+    </form>
+    <p id="form-error" class="error" hidden></p>
+  </header>
+
+  <main>
+    <div id="graph"></div>
+    <p id="empty" hidden>Type a game jam theme above to grow your first idea web.</p>
+
+    <!-- Side panel: the selected idea as a flippable notecard -->
+    <aside id="panel" hidden>
+      <button id="panel-close" class="icon" title="Close">&times;</button>
+
+      <div id="card" class="card" title="Click to flip">
+        <div class="card-inner">
+          <div class="face front">
+            <span id="card-direction" class="badge"></span>
+            <h2 id="card-phrase"></h2>
+            <small>click to flip</small>
+          </div>
+          <div class="face back">
+            <p id="card-description"></p>
+            <small>click to flip</small>
+          </div>
+        </div>
+      </div>
+
+      <div id="card-actions" class="actions">
+        <button id="btn-expand">Expand</button>
+        <button id="btn-edit" class="secondary">Edit</button>
+        <button id="btn-delete" class="danger">Delete</button>
+      </div>
+
+      <form id="edit-form" hidden novalidate>
+        <label>Phrase <input id="edit-phrase" type="text" maxlength="80"></label>
+        <label>Description <textarea id="edit-description" rows="5" maxlength="500"></textarea></label>
+        <p id="edit-error" class="error" hidden></p>
+        <div class="actions">
+          <button type="submit">Save</button>
+          <button type="button" id="edit-cancel" class="secondary">Cancel</button>
+        </div>
+      </form>
+    </aside>
+  </main>
+
+  <!-- Status bar: loading spinner, success and error messages -->
+  <div id="status" hidden><span class="spinner" hidden></span><span id="status-text"></span></div>
+
+  <script src="/app.js"></script>
 </body>
 </html>
