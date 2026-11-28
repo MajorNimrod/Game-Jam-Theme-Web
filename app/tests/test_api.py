@@ -30,6 +30,7 @@ def test_create_spawns_children(client):
     root, children = created[0], created[1:]
     assert root["phrase"] == "Gravity"
     assert root["parent_id"] is None
+    assert root["style"] in ai.STYLES
     assert len(children) == ai.COUNT
     assert all(c["parent_id"] == root["id"] for c in children)
 
@@ -44,12 +45,32 @@ def test_create_keeps_theme_when_ai_fails(client, monkeypatch):
     def broken(*args, **kwargs):
         raise ai.SuggestionError("model offline")
     monkeypatch.setattr(ai, "suggest", broken)
+    monkeypatch.setattr(ai, "classify", broken)
+    monkeypatch.setattr(ai, "embed", broken)
 
     r = client.post("/api/ideas", json={"phrase": "Gravity"})
     body = r.get_json()
     assert r.status_code == 201
     assert len(body["created"]) == 1
-    assert body["ai_error"] == "model offline"
+    assert body["created"][0]["style"] is None
+    assert "model offline" in body["ai_error"]
+
+
+# Hand-made "embeddings": Fire and Flames point almost the same way, Ocean doesn't.
+FAKE_VECTORS = {"Fire": [1.0, 0.1], "Flames": [0.9, 0.2], "Ocean": [0.0, 1.0]}
+
+
+@pytest.fixture
+def fake_embed(monkeypatch):
+    monkeypatch.setattr(ai, "embed", lambda phrase: FAKE_VECTORS[phrase])
+
+
+def test_related_themes_get_linked(client, fake_embed):
+    fire = make_theme(client, "Fire")[0]
+    ocean = make_theme(client, "Ocean")[0]
+    flames = make_theme(client, "Flames")[0]
+    assert flames["related_ids"] == [fire["id"]]
+    assert ocean["related_ids"] == []
 
 
 def test_list_and_get(client):
@@ -88,3 +109,26 @@ def test_delete_removes_subtree(client):
     remaining = client.get("/api/ideas").get_json()
     assert {i["id"] for i in remaining} >= {other["id"]}
     assert all(i["phrase"] != "Gravity" for i in remaining)
+
+
+def test_delete_removes_links_to_deleted_theme(client, fake_embed):
+    old = make_theme(client, "Fire")[0]
+    new = make_theme(client, "Flames")[0]
+    assert new["related_ids"] == [old["id"]]
+    client.delete(f"/api/ideas/{old['id']}")
+    assert client.get(f"/api/ideas/{new['id']}").get_json()["related_ids"] == []
+
+
+def test_list_hides_embeddings(client):
+    make_theme(client)
+    assert all("embedding" not in i for i in client.get("/api/ideas").get_json())
+
+
+def test_stats_counts_only_typed_themes(client, monkeypatch):
+    monkeypatch.setattr(ai, "classify", lambda phrase: "mood")
+    make_theme(client, "Rage")
+    make_theme(client, "Calm")
+    body = client.get("/api/stats").get_json()
+    assert body["counts"]["mood"] == 2   # children are not counted
+    assert body["total"] == 2
+    assert set(body["counts"]) == set(ai.STYLES)

@@ -1,6 +1,6 @@
 // Game Jam Idea Board frontend.
 // All data comes from the Flask REST API via fetch() (AJAX). The graph is
-// drawn by vis-network from two DataSets: nodes (ideas) and edges (parent links).
+// drawn by vis-network from two DataSets: nodes (ideas) and edges (links).
 
 const $ = (id) => document.getElementById(id);
 
@@ -11,16 +11,20 @@ const nodes = new vis.DataSet();      // vis-network re-draws when these change
 const edges = new vis.DataSet();
 let selectedId = null;
 let busy = false;                     // true while a request is in flight
+let uiScale = 1.2;                    // set by the "UI size" slider
 
-// Colors per suggestion direction; themes you typed (roots) are dark.
-const COLORS = {
-  root: "#23211d",
-  mechanic: "#3b6fd8",
-  setting: "#2f9e6b",
-  twist: "#c2413a",
-  character: "#b7791f",
-  tone: "#7b4fc9",
+// One color per theme style. Used for card borders, badges AND pie slices,
+// so the pie doubles as a color legend for the graph.
+const STYLE_COLORS = {
+  mood: "#c2413a",
+  gimmick: "#3b6fd8",
+  world: "#2f9e6b",
+  concept: "#7b4fc9",
+  twist: "#b7791f",
 };
+const ROOT_COLOR = "#23211d";
+const NO_STYLE_COLOR = "#9a948a";
+const styleColor = (style) => STYLE_COLORS[style] || NO_STYLE_COLOR;
 
 // --- API helper --------------------------------------------------------------
 
@@ -74,12 +78,16 @@ function toNode(idea) {
     id: idea.id,
     label: idea.phrase,
     color: {
-      background: isRoot ? COLORS.root : "#fffdf7",
-      border: COLORS[isRoot ? "root" : idea.direction] || COLORS.root,
-      highlight: { background: "#e9eef8", border: COLORS.mechanic },
+      // Black = a theme you typed; its border shows its style.
+      background: isRoot ? ROOT_COLOR : "#fffdf7",
+      border: styleColor(idea.style),
+      // Selected node: yellow fill so it stands out from every style color.
+      highlight: { background: "#ffe58a", border: styleColor(idea.style) },
     },
-    font: { color: isRoot ? "#ffffff" : "#23211d", size: isRoot ? 18 : 14 },
-    borderWidth: 2,
+    font: { color: isRoot ? "#ffffff" : "#23211d", size: Math.round((isRoot ? 18 : 14) * uiScale) },
+    chosen: { label: (values) => { values.color = "#23211d"; } }, // dark text when selected
+    borderWidth: isRoot ? 4 : 2,
+    widthConstraint: { maximum: Math.round(180 * uiScale) },     // wrap long phrases
   };
 }
 
@@ -87,19 +95,31 @@ function addIdeas(list) {
   for (const idea of list) {
     ideasById.set(idea.id, idea);
     nodes.update(toNode(idea)); // update = add or replace
+    // Solid edge: parent -> child. Its id is the child's id.
     if (idea.parent_id) edges.update({ id: idea.id, from: idea.parent_id, to: idea.id });
+    // Dashed edge: theme <-> related theme (the AI judged them related).
+    for (const rid of idea.related_ids) {
+      edges.update({
+        id: `rel-${idea.id}-${rid}`, from: idea.id, to: rid,
+        dashes: true, width: 2, color: ROOT_COLOR, length: 350,
+      });
+    }
   }
   $("empty").hidden = ideasById.size > 0;
 }
 
 const network = new vis.Network($("graph"), { nodes, edges }, {
-  nodes: {
-    shape: "box",                        // boxes look like little notecards
-    margin: 10,
-    widthConstraint: { maximum: 180 },   // wrap long phrases
-  },
+  nodes: { shape: "box", margin: 12 },   // boxes look like little notecards
   edges: { color: "#c9c2b5", smooth: false },
-  physics: { solver: "forceAtlas2Based", stabilization: { iterations: 150 } },
+  physics: {
+    solver: "forceAtlas2Based",
+    forceAtlas2Based: {
+      gravitationalConstant: -120,   // stronger push between nodes
+      springLength: 160,             // longer edges = more room per card
+      avoidOverlap: 1,               // treat each box's size as solid
+    },
+    stabilization: { iterations: 200 },
+  },
 });
 
 network.on("click", (e) => {
@@ -107,13 +127,57 @@ network.on("click", (e) => {
   else closePanel();
 });
 
+// --- UI size slider ------------------------------------------------------------
+
+function applyScale(value) {
+  uiScale = value;
+  // Every CSS size is in rem, so changing the root font size scales the UI.
+  document.documentElement.style.fontSize = `${16 * value}px`;
+  // The graph draws on a canvas (not CSS), so re-style the nodes too.
+  nodes.update([...ideasById.values()].map(toNode));
+  try { localStorage.setItem("uiScale", value); } catch { /* storage blocked: fine */ }
+}
+
+$("ui-scale").addEventListener("input", (e) => applyScale(Number(e.target.value)));
+try {
+  const saved = Number(localStorage.getItem("uiScale"));
+  if (saved) $("ui-scale").value = saved;
+} catch { /* storage blocked: use the default */ }
+applyScale(Number($("ui-scale").value));
+
+// --- Pie chart ---------------------------------------------------------------
+
+const statsChart = new Chart($("stats-chart"), {
+  type: "pie",
+  data: { labels: [], datasets: [{ data: [], backgroundColor: [] }] },
+  options: { plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } } },
+});
+
+// READ: GET /api/stats counts the themes you typed, grouped by style.
+async function refreshStats() {
+  const { counts, untagged, total } = await api("GET", "/api/stats");
+  const labels = Object.keys(counts);
+  const values = Object.values(counts);
+  const colors = labels.map(styleColor);
+  if (untagged) { labels.push("untagged"); values.push(untagged); colors.push(NO_STYLE_COLOR); }
+
+  statsChart.data.labels = labels;
+  statsChart.data.datasets[0].data = values;
+  statsChart.data.datasets[0].backgroundColor = colors;
+  statsChart.update();
+  $("stats-empty").hidden = total > 0;
+  $("stats-chart").hidden = total === 0;
+}
+
 // --- Side panel / notecard ---------------------------------------------------
 
 function openPanel(id) {
   selectedId = id;
   const idea = ideasById.get(id);
   $("card-phrase").textContent = idea.phrase;
-  $("card-direction").textContent = idea.parent_id ? idea.direction || "idea" : "your theme";
+  const style = idea.style || "untagged";
+  $("card-style").textContent = idea.parent_id ? style : `your theme · ${style}`;
+  $("card-style").style.background = styleColor(idea.style);
   $("card-description").textContent = idea.description || "No description yet. Click Edit to write one.";
   $("card").classList.remove("flipped");
   showEditForm(false);
@@ -146,7 +210,7 @@ $("edit-cancel").addEventListener("click", () => showEditForm(false));
 
 // --- Actions (each one is a REST call) ---------------------------------------
 
-// CREATE: type a theme -> server saves it and spawns connected suggestions.
+// CREATE: type a theme -> server tags it, links related themes, spawns suggestions.
 $("theme-form").addEventListener("submit", (e) => {
   e.preventDefault(); // stop the browser's normal page-reloading form submit
   const phrase = $("theme-input").value.trim();
@@ -157,26 +221,28 @@ $("theme-form").addEventListener("submit", (e) => {
   }
   $("form-error").hidden = true;
 
-  withLoading(`Growing ideas from "${phrase}"...`, async () => {
+  withLoading(`Growing themes from "${phrase}"...`, async () => {
     const data = await api("POST", "/api/ideas", { phrase });
     addIdeas(data.created);
     $("theme-input").value = "";
     const root = data.created[0];
     network.once("stabilized", () => network.fit({ animation: true }));
     openPanel(root.id);
-    if (data.ai_error) showStatus(`Saved your theme, but suggestions failed: ${data.ai_error}. Try Expand.`, { error: true });
-    else showStatus(`Added ${data.created.length - 1} ideas.`);
+    refreshStats();
+    const links = root.related_ids.length;
+    if (data.ai_error) showStatus(`Saved your theme, but the AI had trouble: ${data.ai_error}. Try Expand.`, { error: true });
+    else showStatus(`Added ${data.created.length - 1} themes${links ? `, linked to ${links} related theme${links === 1 ? "" : "s"}` : ""}.`);
   });
 });
 
 // CREATE (more): branch new suggestions off the selected idea.
 $("btn-expand").addEventListener("click", () => {
   const id = selectedId;
-  withLoading("Thinking up more ideas...", async () => {
+  withLoading("Thinking up more themes...", async () => {
     const data = await api("POST", `/api/ideas/${id}/expand`);
     addIdeas(data.created);
     network.focus(id, { scale: 1, animation: true });
-    showStatus(`Added ${data.created.length} ideas.`);
+    showStatus(`Added ${data.created.length} themes.`);
   });
 });
 
@@ -203,21 +269,30 @@ $("edit-form").addEventListener("submit", (e) => {
 $("btn-delete").addEventListener("click", () => {
   const id = selectedId;
   const idea = ideasById.get(id);
-  if (!confirm(`Delete "${idea.phrase}" and every idea branching off it?`)) return;
+  if (!confirm(`Delete "${idea.phrase}" and every theme branching off it?`)) return;
   withLoading("Deleting...", async () => {
     const data = await api("DELETE", `/api/ideas/${id}`);
-    for (const gone of data.deleted) ideasById.delete(gone);
+    const gone = new Set(data.deleted);
+    for (const g of gone) ideasById.delete(g);
     nodes.remove(data.deleted);
-    edges.remove(data.deleted); // edge ids match child ids (see addIdeas)
+    // Remove every edge touching a deleted node (parent links and dashed links).
+    edges.remove(edges.getIds({ filter: (e) => gone.has(e.from) || gone.has(e.to) }));
+    // Survivors that pointed at a deleted theme: the server already removed
+    // those ids, so mirror that locally.
+    for (const other of ideasById.values()) {
+      other.related_ids = other.related_ids.filter((r) => !gone.has(r));
+    }
     $("empty").hidden = ideasById.size > 0;
     closePanel();
-    showStatus(`Deleted ${data.deleted.length} idea${data.deleted.length === 1 ? "" : "s"}.`);
+    refreshStats();
+    showStatus(`Deleted ${data.deleted.length} card${data.deleted.length === 1 ? "" : "s"}.`);
   });
 });
 
 // READ: load everything saved in MongoDB when the page opens.
 withLoading("Loading your board...", async () => {
   addIdeas(await api("GET", "/api/ideas"));
+  await refreshStats();
   $("status").hidden = true;
   network.once("stabilized", () => network.fit());
 });

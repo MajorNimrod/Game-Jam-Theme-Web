@@ -88,6 +88,44 @@ I'm not ocmfortable with the tools. Have used em in prior projects but mostly vi
 3. "I had to install wsl and ubuntu and fix docker. all good now. try again where you left off"
 4. "Commit to step 1 first then write step 2"
 5. "Yes lets do that" (commit Step 2, build Step 3 frontend)
+6. "it works. Lets test step 4"
+7. "it works. Although those suggestions shouldn't be game suggestions, they should be more theme suggestions. Some other changes.
+   1. UI scaling needs to be added. The UI bar at the top and panel on the right is too small.
+   2. Some cards overlap each other too much.
+   3. Black cards should connect to other black cards if they relate. Maybe use A* pathfinding since its simple, or somehting approximate.
+   4. I would like a pie chart to visualize what style of theme is popular. Do people want angry games, gimmick games, etc."
+   - Follow-up choices: link roots by asking the AI; styles = mood/gimmick/world/concept/twist; pie counts only typed themes.
 
 ## Runtime model prompts (Ollama)
-<!-- Filled in during Step 4: the exact system/user prompt and JSON schema sent to the model -->
+Both models run locally in the `ollama` container. The source of truth is [app/ai.py](app/ai.py).
+
+| Job | Model | Endpoint | Settings |
+|---|---|---|---|
+| Suggest related themes | `llama3.1:8b` | `POST http://ollama:11434/api/chat` | `format` = JSON schema, `temperature: 0.9`, `stream: false`, `keep_alive: "30m"` |
+| Tag a typed theme's style | `llama3.1:8b` | `POST http://ollama:11434/api/chat` | `format` = JSON schema, `temperature: 0` |
+| Link related typed themes | `nomic-embed-text` | `POST http://ollama:11434/api/embed` | input `"clustering: {phrase}"`; cosine similarity >= 0.76 means related |
+
+`{STYLE_GUIDE}` below stands for:
+> mood = a feeling or tone (e.g. 'Rage', 'Cozy apocalypse'); gimmick = a rule or restriction (e.g. 'One button', 'Only one'); world = a place or setting (e.g. 'Under the sea', 'Tiny world'); concept = an abstract idea (e.g. 'Balance', 'Connections'); twist = a reversal or surprise (e.g. 'Roles reversed', 'It's not what it seems').
+
+### Suggest (`SUGGEST_PROMPT`, system message)
+> You are a game jam theme brainstorming partner. A game jam theme is a short prompt (1-5 words) that every participant builds a game around, like 'Only one', 'Roles reversed', 'Out of control' or 'Tiny world'. Given a theme, suggest new, related game jam THEMES. Do not pitch games. Each suggestion has a short theme phrase (1-5 words) and a 1-2 sentence description of the ways jam participants could interpret that theme. Give exactly 5 themes, each with a different style: {STYLE_GUIDE} Every suggestion must clearly connect to the given theme. Never use the style name itself in the phrase.
+
+User message template:
+```
+Theme: {phrase}
+Details: {description}                                   (only if the card has one)
+Already on the board (do not repeat these): {a}; {b}     (only on Expand)
+```
+Schema: `{"themes": [{"phrase", "description", "style" (enum)}]}` with `minItems`/`maxItems` = 5.
+
+### Classify (`CLASSIFY_PROMPT`, system message)
+> You sort game jam themes. Pick the one style that best fits the theme: {STYLE_GUIDE}
+
+User message: `Theme: {phrase}`. Schema: `{"style": enum}`.
+
+### Prompt and design iteration (README question 4 material)
+1. **Off-theme game ideas.** v1 asked for "game ideas" with directions (mechanic/setting/twist/character/tone). Testing "Only one" gave off-theme results ("Dystopian Blues") and label reuse ("Mechanical Singularity Unleashed"). Added "must clearly connect" and "never use the direction name".
+2. **Games instead of themes.** Jake wanted jam *themes*, not game pitches. Rewrote the prompt to define a jam theme with examples, plus "Do not pitch games". Switched directions to theme styles.
+3. **Too few suggestions.** "Only one" once returned 2 themes. Added `minItems`/`maxItems` to the schema, and it now returns exactly 5.
+4. **Linking themes with the chat model failed.** v1 gave the chat model a numbered list of existing themes and asked which were related. It over-linked ("Under the sea" -> Rage, rage, anger). Temperature 0 plus a worked example still linked "Under the sea" -> "Only one". Asking for a 0-10 score per theme was worse. **Fix:** switched to embeddings (`nomic-embed-text`) and cosine similarity. Measured scores: same-meaning pairs 0.77-0.92 (Rage/Fury 0.83, Under the sea/Deep ocean 0.83, Lonely/Alone in the dark 0.81), unrelated pairs <= 0.72. The threshold was set at 0.76. The chat model now only tags the style.

@@ -18,9 +18,6 @@ mongo = MongoClient(os.environ.get("MONGO_URL", "mongodb://mongo:27017"))
 db = mongo[os.environ.get("MONGO_DB", "idea_board")]  # tests use a separate DB
 ideas = db["ideas"]  # our one collection
 
-MAX_PHRASE = 80
-MAX_DESCRIPTION = 500
-
 
 # --- Helpers ---------------------------------------------------------------
 
@@ -31,7 +28,8 @@ def to_json(doc):
         "parent_id": str(doc["parent_id"]) if doc["parent_id"] else None,
         "phrase": doc["phrase"],
         "description": doc.get("description", ""),
-        "direction": doc.get("direction"),
+        "style": doc.get("style"),
+        "related_ids": [str(r) for r in doc.get("related_ids", [])],
         "created_at": doc["created_at"].isoformat(),
     }
 
@@ -64,37 +62,37 @@ def validate_fields(data, require_phrase):
         phrase = str(data.get("phrase") or "").strip()
         if not phrase:
             return None, "Phrase is required"
-        if len(phrase) > MAX_PHRASE:
-            return None, f"Phrase must be {MAX_PHRASE} characters or fewer"
+        if len(phrase) > ai.MAX_PHRASE:
+            return None, f"Phrase must be {ai.MAX_PHRASE} characters or fewer"
         clean["phrase"] = phrase
     if "description" in data:
         desc = str(data.get("description") or "").strip()
-        if len(desc) > MAX_DESCRIPTION:
-            return None, f"Description must be {MAX_DESCRIPTION} characters or fewer"
+        if len(desc) > ai.MAX_DESCRIPTION:
+            return None, f"Description must be {ai.MAX_DESCRIPTION} characters or fewer"
         clean["description"] = desc
     return clean, None
 
 
-def new_doc(phrase, description="", direction=None, parent_id=None):
+def new_doc(phrase, description="", style=None, parent_id=None, related_ids=()):
     return {
-        "parent_id": parent_id,
+        "parent_id": parent_id,          # None = a theme the user typed (a root)
         "phrase": phrase,
         "description": description,
-        "direction": direction,
+        "style": style,
+        "related_ids": list(related_ids),  # links to older roots with similar embeddings
         "created_at": datetime.now(timezone.utc),
     }
 
 
 def spawn_children(parent):
-    """Ask the AI for suggestions and save them as children of `parent`.
+    """Ask the AI for related themes and save them as children of `parent`.
 
     Returns the list of inserted docs. Raises ai.SuggestionError on failure.
     """
     # Existing children's phrases, so expanding twice doesn't repeat ideas.
     avoid = [c["phrase"] for c in ideas.find({"parent_id": parent["_id"]})]
     cards = ai.suggest(parent["phrase"], parent.get("description", ""), avoid)
-    docs = [new_doc(c["phrase"], c["description"], c["direction"], parent["_id"])
-            for c in cards]
+    docs = [new_doc(c["phrase"], c["description"], c["style"], parent["_id"]) for c in cards]
     ideas.insert_many(docs)  # insert_many fills in each doc's _id
     return docs
 
@@ -121,8 +119,9 @@ def health():
 @app.get("/api/ideas")
 def list_ideas():
     """READ all. The frontend builds the graph: each idea is a node, and
-    each parent_id link is an edge."""
-    return jsonify([to_json(d) for d in ideas.find().sort("created_at", 1)])
+    parent_id / related_ids links are edges."""
+    # Projection {"embedding": 0} skips the big vectors; the browser never needs them.
+    return jsonify([to_json(d) for d in ideas.find({}, {"embedding": 0}).sort("created_at", 1)])
 
 
 @app.get("/api/ideas/<id_str>")
@@ -136,7 +135,9 @@ def get_idea(id_str):
 
 @app.post("/api/ideas")
 def create_idea():
-    """CREATE a root theme, then auto-spawn AI suggestions connected to it.
+    """CREATE a root theme. The chat model tags its style, the embedding model
+    links it to related themes already on the board, and the chat model
+    spawns connected suggestions.
 
     If the AI fails, the theme is still saved; we return it with an
     `ai_error` so the UI can say so and offer Expand as a retry.
@@ -145,16 +146,37 @@ def create_idea():
     if error:
         return jsonify(error=error), 400
 
-    root = new_doc(fields["phrase"], fields.get("description", ""))
+    errors = []
+    try:
+        style = ai.classify(fields["phrase"])
+    except ai.SuggestionError as e:
+        style = None
+        errors.append(str(e))
+
+    # Link to existing themes whose embedding points the same way as this one.
+    vector, related = None, []
+    try:
+        vector = ai.embed(fields["phrase"])
+        for other in ideas.find({"parent_id": None, "embedding": {"$exists": True}},
+                                {"embedding": 1}):
+            if ai.similarity(vector, other["embedding"]) >= ai.RELATED_THRESHOLD:
+                related.append(other["_id"])
+    except ai.SuggestionError as e:
+        errors.append(str(e))
+
+    root = new_doc(fields["phrase"], fields.get("description", ""), style, related_ids=related)
+    if vector:
+        root["embedding"] = vector  # stored so later themes can compare to it
     ideas.insert_one(root)
 
-    created, ai_error = [root], None
+    created = [root]
     try:
         created += spawn_children(root)
     except ai.SuggestionError as e:
-        ai_error = str(e)
+        errors.append(str(e))
 
-    return jsonify(created=[to_json(d) for d in created], ai_error=ai_error), 201
+    return jsonify(created=[to_json(d) for d in created],
+                   ai_error="; ".join(errors) or None), 201
 
 
 @app.post("/api/ideas/<id_str>/expand")
@@ -204,5 +226,31 @@ def delete_idea(id_str):
         to_delete += level
 
     ideas.delete_many({"_id": {"$in": to_delete}})
+    # Remove links from other themes that pointed at a deleted one.
+    ideas.update_many({"related_ids": {"$in": to_delete}},
+                      {"$pull": {"related_ids": {"$in": to_delete}}})
     # Return the ids so the frontend can remove exactly those nodes.
     return jsonify(deleted=[str(i) for i in to_delete])
+
+
+# --- Stats -----------------------------------------------------------------
+
+@app.get("/api/stats")
+def stats():
+    """Count the themes users typed (roots), grouped by style, for the pie chart.
+
+    The aggregation pipeline runs inside MongoDB: $match filters to roots,
+    then $group buckets them by style and sums 1 per doc.
+    """
+    pipeline = [
+        {"$match": {"parent_id": None}},
+        {"$group": {"_id": "$style", "count": {"$sum": 1}}},
+    ]
+    counts = {s: 0 for s in ai.STYLES}  # every style present, even at 0
+    untagged = 0
+    for row in ideas.aggregate(pipeline):
+        if row["_id"] in counts:
+            counts[row["_id"]] = row["count"]
+        else:
+            untagged += row["count"]  # AI failed to tag these
+    return jsonify(counts=counts, untagged=untagged, total=sum(counts.values()) + untagged)

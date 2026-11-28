@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Game Jam Idea Board</title>
   <link rel="stylesheet" href="/style.css">
-  <!-- vis-network draws the graph. Pinned version, standalone build (includes its CSS). -->
+  <!-- vis-network draws the graph; Chart.js draws the pie. Both pinned versions. -->
   <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
 <body>
   <header>
@@ -16,12 +17,22 @@
              placeholder="Type a jam theme, e.g. &quot;Only one&quot;">
       <button id="theme-submit" type="submit">Add theme</button>
     </form>
+    <label class="scale">UI size
+      <input id="ui-scale" type="range" min="0.8" max="1.6" step="0.1" value="1.2">
+    </label>
     <p id="form-error" class="error" hidden></p>
   </header>
 
   <main>
     <div id="graph"></div>
-    <p id="empty" hidden>Type a game jam theme above to grow your first idea web.</p>
+    <p id="empty" hidden>Type a game jam theme above to grow your first theme web.</p>
+
+    <!-- Pie chart: styles of the themes you typed -->
+    <section id="stats">
+      <h3>Styles of your themes</h3>
+      <canvas id="stats-chart"></canvas>
+      <p id="stats-empty" hidden>Add a theme to see the breakdown.</p>
+    </section>
 
     <!-- Side panel: the selected idea as a flippable notecard -->
     <aside id="panel" hidden>
@@ -30,7 +41,7 @@
       <div id="card" class="card" title="Click to flip">
         <div class="card-inner">
           <div class="face front">
-            <span id="card-direction" class="badge"></span>
+            <span id="card-style" class="badge"></span>
             <h2 id="card-phrase"></h2>
             <small>click to flip</small>
           </div>

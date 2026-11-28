@@ -1,5 +1,5 @@
-# Two containers for now: the Flask web app and MongoDB.
-# (Ollama gets added as a third service in Step 4.)
+# Three long-running containers: Flask web app, MongoDB, and Ollama (local AI).
+# Plus one short-lived helper that downloads the model on first run.
 services:
   web:
     build: ./app            # builds the image from app/Dockerfile
@@ -10,6 +10,7 @@ services:
       - ./app:/app          # mount your code so edits show up without rebuilding
     depends_on:
       - mongo
+      - ollama
 
   mongo:
     image: mongo:8.0
@@ -18,5 +19,31 @@ services:
     volumes:
       - mongo-data:/data/db # named volume = data survives `docker compose down`
 
+  ollama:
+    image: ollama/ollama:0.12.6
+    ports:
+      - "11434:11434"       # optional: lets you call the model directly from the host
+    volumes:
+      - ollama-data:/root/.ollama   # downloaded models live here (~5 GB), kept between runs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia  # give the container the NVIDIA GPU
+              count: all
+              capabilities: [gpu]
+
+  # Runs once: tells the ollama service to download both models, then exits.
+  # Skips the download if a model is already in the ollama-data volume.
+  ollama-pull:
+    image: ollama/ollama:0.12.6
+    environment:
+      - OLLAMA_HOST=ollama:11434    # talk to the ollama service, not itself
+    entrypoint: ["/bin/sh", "-c", "ollama pull llama3.1:8b && ollama pull nomic-embed-text"]
+    depends_on:
+      - ollama
+    restart: on-failure             # retry if ollama wasn't ready yet
+
 volumes:
   mongo-data:
+  ollama-data:

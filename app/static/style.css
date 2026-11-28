@@ -1,3 +1,5 @@
+/* Sizes use rem (relative to the <html> font size), so the "UI size" slider
+   scales the whole interface by changing one number in app.js. */
 :root {
   --bg: #f6f4ef;
   --surface: #ffffff;
@@ -6,6 +8,7 @@
   --line: #ddd7cc;
   --accent: #3b6fd8;
   --danger: #c2413a;
+  font-size: 19px; /* default; app.js overrides from the slider */
 }
 
 * { box-sizing: border-box; }
@@ -22,33 +25,35 @@ body {
 
 /* --- Header + theme form --- */
 header {
-  padding: 12px 20px;
+  padding: 0.75rem 1.25rem;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 20px;
+  gap: 0.5rem 1.25rem;
 }
-h1 { font-size: 1.2rem; margin: 0; }
-#theme-form { display: flex; gap: 8px; flex: 1; min-width: 260px; max-width: 560px; }
+h1 { font-size: 1.3rem; margin: 0; }
+#theme-form { display: flex; gap: 0.5rem; flex: 1; min-width: min(16rem, 100%); max-width: 36rem; }
 #theme-input { flex: 1; }
+.scale { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.85rem; }
+.scale input { width: 7rem; padding: 0; }
 header .error { flex-basis: 100%; margin: 0; }
 
 input, textarea {
   font: inherit;
-  padding: 8px 10px;
+  padding: 0.5rem 0.65rem;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0.4rem;
   width: 100%;
 }
 input:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
 
 button {
   font: inherit;
-  padding: 8px 14px;
+  padding: 0.5rem 0.9rem;
   border: none;
-  border-radius: 6px;
+  border-radius: 0.4rem;
   background: var(--accent);
   color: white;
   cursor: pointer;
@@ -56,7 +61,7 @@ button {
 button.secondary { background: #e8e3d9; color: var(--ink); }
 button.danger { background: var(--danger); }
 button:disabled { opacity: 0.5; cursor: wait; }
-button.icon { background: none; color: var(--muted); font-size: 1.5rem; padding: 0 6px; }
+button.icon { background: none; color: var(--muted); font-size: 1.6rem; padding: 0 0.4rem; line-height: 1; }
 
 .error { color: var(--danger); font-size: 0.9rem; }
 
@@ -70,28 +75,35 @@ main { flex: 1; position: relative; min-height: 0; }
   pointer-events: none;
 }
 
-/* --- Side panel --- */
-#panel {
+/* --- Floating boxes: stats (left) and panel (right) --- */
+#stats, #panel {
   position: absolute;
-  top: 16px; right: 16px; bottom: 16px;
-  width: min(340px, calc(100% - 32px));
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 16px;
-  overflow-y: auto;
+  border-radius: 0.6rem;
+  padding: 1rem;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+}
+
+#stats { left: 1rem; bottom: 1rem; width: 15rem; }
+#stats h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+#stats-empty { margin: 0; color: var(--muted); font-size: 0.85rem; }
+
+#panel {
+  top: 1rem; right: 1rem; bottom: 1rem;
+  width: min(24rem, calc(100% - 2rem));
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0.9rem;
 }
 #panel[hidden] { display: none; }
 #panel-close { align-self: flex-end; }
 
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
-#edit-form { display: flex; flex-direction: column; gap: 10px; }
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+#edit-form { display: flex; flex-direction: column; gap: 0.6rem; }
 #edit-form[hidden] { display: none; }
-#edit-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; color: var(--muted); }
+#edit-form label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; color: var(--muted); }
 
 /* --- Notecard flip ---
    .card-inner rotates 180deg around the Y axis. Both faces sit on top of each
@@ -99,7 +111,7 @@ main { flex: 1; position: relative; min-height: 0; }
 .card { perspective: 1000px; cursor: pointer; }
 .card-inner {
   position: relative;
-  height: 220px;
+  height: 14rem;
   transition: transform 0.5s;
   transform-style: preserve-3d;
 }
@@ -108,46 +120,48 @@ main { flex: 1; position: relative; min-height: 0; }
   position: absolute; inset: 0;
   backface-visibility: hidden;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 16px;
+  border-radius: 0.5rem;
+  padding: 1rem;
   background: #fffdf7;
-  /* ruled notecard lines */
-  background-image: repeating-linear-gradient(transparent 0 27px, #e9eef8 27px 28px);
+  /* ruled notecard lines, one per line of text */
+  background-image: repeating-linear-gradient(transparent 0 calc(1.75rem - 1px), #e9eef8 calc(1.75rem - 1px) 1.75rem);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
 }
 .face small { margin-top: auto; color: var(--muted); }
-.front h2 { margin: 0; font-size: 1.3rem; }
+.front h2 { margin: 0; font-size: 1.4rem; }
 .back { transform: rotateY(180deg); overflow-y: auto; }
-.back p { margin: 0; line-height: 28px; }
+.back p { margin: 0; line-height: 1.75rem; }
 
 .badge {
   align-self: flex-start;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 2px 8px;
+  padding: 0.15rem 0.5rem;
   border-radius: 99px;
-  background: #e8e3d9;
+  color: white;
+  background: var(--muted);
 }
 
 /* --- Status bar --- */
 #status {
   position: fixed;
-  left: 50%; bottom: 20px;
+  left: 50%; bottom: 1.25rem;
   transform: translateX(-50%);
   background: var(--ink);
   color: white;
-  padding: 10px 16px;
-  border-radius: 8px;
-  display: flex; align-items: center; gap: 10px;
-  max-width: calc(100% - 32px);
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  display: flex; align-items: center; gap: 0.6rem;
+  max-width: calc(100% - 2rem);
+  z-index: 10;
 }
 #status[hidden] { display: none; }
 #status.error { background: var(--danger); }
 .spinner {
-  width: 14px; height: 14px;
+  width: 0.9rem; height: 0.9rem;
   border: 2px solid rgba(255, 255, 255, 0.35);
   border-top-color: white;
   border-radius: 50%;
@@ -155,3 +169,8 @@ main { flex: 1; position: relative; min-height: 0; }
 }
 .spinner[hidden] { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Phones: hide the stats box so it doesn't cover the graph */
+@media (max-width: 640px) {
+  #stats { display: none; }
+}
