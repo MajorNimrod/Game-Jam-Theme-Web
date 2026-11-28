@@ -129,9 +129,3 @@ Schema: `{"themes": [{"phrase", "description", "style" (enum)}]}` with `minItems
 > You sort game jam themes. Pick the one style that best fits the theme: {STYLE_GUIDE}
 
 User message: `Theme: {phrase}`. Schema: `{"style": enum}`.
-
-### Prompt and design iteration (README question 4 material)
-1. **Off-theme game ideas.** v1 asked for "game ideas" with directions (mechanic/setting/twist/character/tone). Testing "Only one" gave off-theme results ("Dystopian Blues") and label reuse ("Mechanical Singularity Unleashed"). Added "must clearly connect" and "never use the direction name".
-2. **Games instead of themes.** Jake wanted jam *themes*, not game pitches. Rewrote the prompt to define a jam theme with examples, plus "Do not pitch games". Switched directions to theme styles.
-3. **Too few suggestions.** "Only one" once returned 2 themes. Added `minItems`/`maxItems` to the schema, and it now returns exactly 5.
-4. **Linking themes with the chat model failed.** v1 gave the chat model a numbered list of existing themes and asked which were related. It over-linked ("Under the sea" -> Rage, rage, anger). Temperature 0 plus a worked example still linked "Under the sea" -> "Only one". Asking for a 0-10 score per theme was worse. **Fix:** switched to embeddings (`nomic-embed-text`) and cosine similarity. Measured scores: same-meaning pairs 0.77-0.92 (Rage/Fury 0.83, Under the sea/Deep ocean 0.83, Lonely/Alone in the dark 0.81), unrelated pairs <= 0.72. The threshold was set at 0.76. The chat model now only tags the style.
