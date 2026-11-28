@@ -86,6 +86,7 @@ I'm not ocmfortable with the tools. Have used em in prior projects but mostly vi
 1. "This is for a project im working on. We're using github. This folder has the repo. Remember, keep the scope small but fulfill all the requirements"
 2. "A node should hode a short theme phrase and a description on the backside like a notecard. This is the demo machine the one with the laptop 4090. I can put in maybe 8 hours total. We can use AI as much as we want"
 3. "I had to install wsl and ubuntu and fix docker. all good now. try again where you left off"
+4. "Commit to step 1 first then write step 2"
 
 ## Runtime model prompts (Ollama)
 <!-- Filled in during Step 4: the exact system/user prompt and JSON schema sent to the model -->
