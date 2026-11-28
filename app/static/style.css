@@ -1,5 +1,6 @@
-/* Sizes use rem (relative to the <html> font size), so the "UI size" slider
-   scales the whole interface by changing one number in app.js. */
+/* Sizing: the top bar, pie box and side panel each have their own font-size,
+   set by app.js when you drag their resize handle. Everything inside them is
+   in `em` (relative to that box's font-size), so the contents scale with the box. */
 :root {
   --bg: #f6f4ef;
   --surface: #ffffff;
@@ -8,7 +9,7 @@
   --line: #ddd7cc;
   --accent: #3b6fd8;
   --danger: #c2413a;
-  font-size: 19px; /* default; app.js overrides from the slider */
+  font-size: 18px;
 }
 
 * { box-sizing: border-box; }
@@ -23,47 +24,98 @@ body {
   color: var(--ink);
 }
 
-/* --- Header + theme form --- */
-header {
-  padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.25rem;
-}
-h1 { font-size: 1.3rem; margin: 0; }
-#theme-form { display: flex; gap: 0.5rem; flex: 1; min-width: min(16rem, 100%); max-width: 36rem; }
-#theme-input { flex: 1; }
-.scale { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.85rem; }
-.scale input { width: 7rem; padding: 0; }
-header .error { flex-basis: 100%; margin: 0; }
-
 input, textarea {
   font: inherit;
-  padding: 0.5rem 0.65rem;
+  padding: 0.45em 0.6em;
   border: 1px solid var(--line);
-  border-radius: 0.4rem;
+  border-radius: 0.4em;
   width: 100%;
 }
 input:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
 
 button {
   font: inherit;
-  padding: 0.5rem 0.9rem;
+  padding: 0.45em 0.9em;
   border: none;
-  border-radius: 0.4rem;
+  border-radius: 0.4em;
   background: var(--accent);
   color: white;
   cursor: pointer;
 }
 button.secondary { background: #e8e3d9; color: var(--ink); }
 button.danger { background: var(--danger); }
-button:disabled { opacity: 0.5; cursor: wait; }
-button.icon { background: none; color: var(--muted); font-size: 1.6rem; padding: 0 0.4rem; line-height: 1; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.icon { background: none; color: var(--muted); font-size: 1.6em; padding: 0 0.3em; line-height: 1; }
 
-.error { color: var(--danger); font-size: 0.9rem; }
+.error { color: var(--danger); font-size: 0.85em; }
+
+/* --- Resize handles ---
+   app.js listens for pointer drags on these. */
+.handle { position: absolute; z-index: 2; touch-action: none; }
+.handle-bottom {
+  left: 0; right: 0; bottom: -5px; height: 10px;
+  cursor: ns-resize;
+}
+.handle-bottom::after { /* little grip in the middle */
+  content: ""; position: absolute; left: 50%; top: 3px;
+  width: 48px; height: 4px; margin-left: -24px;
+  border-radius: 2px; background: var(--line);
+}
+.handle-bottom:hover::after { background: var(--muted); }
+.handle-corner { width: 18px; height: 18px; }
+.handle-corner::after {
+  content: ""; position: absolute; inset: 4px;
+  border: 2px solid var(--line);
+}
+.handle-corner:hover::after { border-color: var(--muted); }
+.handle-corner.tr { top: 0; right: 0; cursor: nesw-resize; }
+.handle-corner.tr::after { border-left: none; border-bottom: none; }
+.handle-corner.bl { bottom: 0; left: 0; cursor: nesw-resize; }
+.handle-corner.bl::after { border-right: none; border-top: none; }
+body.resizing { user-select: none; } /* no text highlighting while dragging */
+
+/* --- Top bar --- */
+#topbar {
+  position: relative;
+  font-size: 20px; /* overridden by app.js */
+  padding: 0.6em 1em;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em 1em;
+  z-index: 5;
+}
+h1 { font-size: 1.25em; margin: 0; }
+#theme-form { display: flex; gap: 0.5em; flex: 1; min-width: min(14em, 100%); max-width: 34em; }
+#theme-input { flex: 1; }
+#topbar .error { flex-basis: 100%; margin: 0; }
+
+/* --- Menu --- */
+.menu { position: relative; margin-left: auto; }
+#menu-list {
+  position: absolute;
+  right: 0; top: calc(100% + 0.3em);
+  min-width: 13em;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5em;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  padding: 0.3em;
+  display: flex;
+  flex-direction: column;
+}
+#menu-list[hidden] { display: none; }
+#menu-list button {
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  font-size: 0.9em;
+  border-radius: 0.3em;
+}
+#menu-list button:hover:not(:disabled) { background: #f0ece4; }
+#menu-list .danger-text { color: var(--danger); border-top: 1px solid var(--line); border-radius: 0; margin-top: 0.2em; }
 
 /* --- Graph area --- */
 main { flex: 1; position: relative; min-height: 0; }
@@ -75,43 +127,47 @@ main { flex: 1; position: relative; min-height: 0; }
   pointer-events: none;
 }
 
-/* --- Floating boxes: stats (left) and panel (right) --- */
+/* --- Floating boxes: stats (bottom left) and panel (top right) --- */
 #stats, #panel {
   position: absolute;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 0.6rem;
-  padding: 1rem;
+  border-radius: 0.6em;
+  padding: 1em;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
 }
 
-#stats { left: 1rem; bottom: 1rem; width: 15rem; }
-#stats h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
-#stats-empty { margin: 0; color: var(--muted); font-size: 0.85rem; }
+#stats { left: 1rem; bottom: 1rem; width: 300px; font-size: 16px; }
+#stats h3 { margin: 0 0 0.5em; font-size: 1em; }
+#stats .chart-box { position: relative; } /* Chart.js sizes itself to this box */
+#stats-empty { margin: 0; color: var(--muted); font-size: 0.85em; }
 
 #panel {
   top: 1rem; right: 1rem; bottom: 1rem;
-  width: min(24rem, calc(100% - 2rem));
+  width: 400px;
+  max-width: calc(100% - 2rem);
+  max-height: calc(100% - 2rem);
+  font-size: 17px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.9em;
 }
 #panel[hidden] { display: none; }
 #panel-close { align-self: flex-end; }
 
-.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-#edit-form { display: flex; flex-direction: column; gap: 0.6rem; }
+.actions { display: flex; gap: 0.5em; flex-wrap: wrap; }
+#edit-form { display: flex; flex-direction: column; gap: 0.6em; }
 #edit-form[hidden] { display: none; }
-#edit-form label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; color: var(--muted); }
+#edit-form label { display: flex; flex-direction: column; gap: 0.25em; font-size: 0.9em; color: var(--muted); }
 
 /* --- Notecard flip ---
    .card-inner rotates 180deg around the Y axis. Both faces sit on top of each
    other; backface-visibility hides whichever one is facing away. */
-.card { perspective: 1000px; cursor: pointer; }
+.card { perspective: 1000px; cursor: pointer; flex-shrink: 0; }
 .card-inner {
   position: relative;
-  height: 14rem;
+  height: 13em;
   transition: transform 0.5s;
   transform-style: preserve-3d;
 }
@@ -120,30 +176,47 @@ main { flex: 1; position: relative; min-height: 0; }
   position: absolute; inset: 0;
   backface-visibility: hidden;
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  padding: 1rem;
+  border-radius: 0.5em;
+  padding: 1em;
   background: #fffdf7;
   /* ruled notecard lines, one per line of text */
-  background-image: repeating-linear-gradient(transparent 0 calc(1.75rem - 1px), #e9eef8 calc(1.75rem - 1px) 1.75rem);
+  background-image: repeating-linear-gradient(transparent 0 calc(1.75em - 1px), #e9eef8 calc(1.75em - 1px) 1.75em);
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.5em;
 }
 .face small { margin-top: auto; color: var(--muted); }
-.front h2 { margin: 0; font-size: 1.4rem; }
+.front h2 { margin: 0; font-size: 1.4em; }
 .back { transform: rotateY(180deg); overflow-y: auto; }
-.back p { margin: 0; line-height: 1.75rem; }
+.back p { margin: 0; line-height: 1.75em; }
 
 .badge {
   align-self: flex-start;
-  font-size: 0.75rem;
+  font-size: 0.75em;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 0.15rem 0.5rem;
+  padding: 0.15em 0.5em;
   border-radius: 99px;
   color: white;
   background: var(--muted);
 }
+
+/* --- Toast: "Saved to MongoDB" --- */
+#toast {
+  position: absolute;
+  top: 1rem; left: 50%;
+  transform: translateX(-50%);
+  background: #2f9e6b;
+  color: white;
+  padding: 0.45rem 0.9rem;
+  border-radius: 99px;
+  font-size: 0.85rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  z-index: 4;
+  animation: toast-in 0.2s ease-out;
+}
+#toast[hidden] { display: none; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -0.5rem); } }
 
 /* --- Status bar --- */
 #status {

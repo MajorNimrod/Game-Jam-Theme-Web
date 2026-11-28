@@ -80,7 +80,7 @@ Okay this is the assignment I need to do. Put this into memory for this project.
 
 I ilke the game jam idea board. I basically want to throw a game jam idea, and then it makes a little web graphic (like obsidian graph) that populates some nearby suggested ideas.
 
-I'm not ocmfortable with the tools. Have used em in prior projects but mostly vibe coded. Docker is being installed on my laptop (its on my desktop and im not home until tonight at 8pm). For the runtime AI, up to you. My pc is powerful enough for it, just dont want to spend $.
+Docker is being installed on my laptop (its on my desktop and im not home until tonight at 8pm). For the runtime AI, up to you. My pc is powerful enough for it, just dont want to spend $.
 
 ## Build session (Claude Code, Claude Opus 5.5, 2026-11-28)
 1. "This is for a project im working on. We're using github. This folder has the repo. Remember, keep the scope small but fulfill all the requirements"
@@ -95,6 +95,10 @@ I'm not ocmfortable with the tools. Have used em in prior projects but mostly vi
    3. Black cards should connect to other black cards if they relate. Maybe use A* pathfinding since its simple, or somehting approximate.
    4. I would like a pie chart to visualize what style of theme is popular. Do people want angry games, gimmick games, etc."
    - Follow-up choices: link roots by asking the AI; styles = mood/gimmick/world/concept/twist; pie counts only typed themes.
+
+8. "This all looks good. Lets do a commit. Next I want to go over cleaning this all up. I did some integration testing and I feel like the UI isn't really great to use when you consider the way you scale UI. An AJAX slider is troublesome since the UI scales AS YOU SCALE the slider making you lose control of it. I think we should just increase the size of the elemets of the top bar as well as the pie chart and have them be rescaleable. The top bar should scale like you can pull it down (and the elements should scale as well). The pie chart should be able to scale diagonally too. Same with the side panel.
+
+   There should be a  menu on the top right with buttons that use the REST calls (such as Delete all. undo, redo, etc. On top of that, I'd like there to be a little notificaiton that pops up when it saves to MongoDB"
 
 ## Runtime model prompts (Ollama)
 Both models run locally in the `ollama` container. The source of truth is [app/ai.py](app/ai.py).

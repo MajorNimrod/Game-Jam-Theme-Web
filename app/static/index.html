@@ -10,32 +10,50 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
 <body>
-  <header>
+  <header id="topbar">
     <h1>Game Jam Idea Board</h1>
     <form id="theme-form" novalidate>
       <input id="theme-input" type="text" maxlength="80" autocomplete="off"
              placeholder="Type a jam theme, e.g. &quot;Only one&quot;">
       <button id="theme-submit" type="submit">Add theme</button>
     </form>
-    <label class="scale">UI size
-      <input id="ui-scale" type="range" min="0.8" max="1.6" step="0.1" value="1.2">
-    </label>
+
+    <!-- Menu (top right): board-wide actions, each one a REST call -->
+    <div class="menu">
+      <button id="menu-btn" class="secondary" aria-haspopup="true" aria-expanded="false">Menu &#9662;</button>
+      <div id="menu-list" role="menu" hidden>
+        <button id="btn-undo" role="menuitem">Undo</button>
+        <button id="btn-redo" role="menuitem">Redo</button>
+        <button id="btn-reload" role="menuitem">Reload from database</button>
+        <button id="btn-fit" role="menuitem">Fit graph to screen</button>
+        <button id="btn-reset-layout" role="menuitem">Reset sizes</button>
+        <button id="btn-delete-all" role="menuitem" class="danger-text">Delete all&hellip;</button>
+      </div>
+    </div>
+
     <p id="form-error" class="error" hidden></p>
+    <!-- Drag this edge down/up to resize the top bar -->
+    <div id="topbar-handle" class="handle handle-bottom" title="Drag to resize"></div>
   </header>
 
   <main>
     <div id="graph"></div>
     <p id="empty" hidden>Type a game jam theme above to grow your first theme web.</p>
 
+    <!-- "Saved to MongoDB" toast -->
+    <div id="toast" role="status" hidden>&#10003; Saved to MongoDB</div>
+
     <!-- Pie chart: styles of the themes you typed -->
     <section id="stats">
+      <div id="stats-handle" class="handle handle-corner tr" title="Drag to resize"></div>
       <h3>Styles of your themes</h3>
-      <canvas id="stats-chart"></canvas>
+      <div class="chart-box"><canvas id="stats-chart"></canvas></div>
       <p id="stats-empty" hidden>Add a theme to see the breakdown.</p>
     </section>
 
     <!-- Side panel: the selected idea as a flippable notecard -->
     <aside id="panel" hidden>
+      <div id="panel-handle" class="handle handle-corner bl" title="Drag to resize"></div>
       <button id="panel-close" class="icon" title="Close">&times;</button>
 
       <div id="card" class="card" title="Click to flip">

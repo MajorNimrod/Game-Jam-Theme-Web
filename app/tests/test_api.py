@@ -16,9 +16,11 @@ from app import app, db  # noqa: E402
 
 @pytest.fixture
 def client():
-    db.ideas.delete_many({})  # start every test with an empty collection
+    for name in ("ideas", "history"):  # start every test with empty collections
+        db[name].delete_many({})
     yield app.test_client()
-    db.ideas.delete_many({})
+    for name in ("ideas", "history"):
+        db[name].delete_many({})
 
 
 def make_theme(client, phrase="Gravity"):
@@ -132,3 +134,70 @@ def test_stats_counts_only_typed_themes(client, monkeypatch):
     assert body["counts"]["mood"] == 2   # children are not counted
     assert body["total"] == 2
     assert set(body["counts"]) == set(ai.STYLES)
+
+
+# --- Delete all + undo / redo -------------------------------------------------
+
+def ids_on_board(client):
+    return sorted(i["id"] for i in client.get("/api/ideas").get_json())
+
+
+def test_delete_all(client):
+    make_theme(client, "A")
+    make_theme(client, "B")
+    r = client.delete("/api/ideas")
+    assert r.get_json()["deleted"] == 2 * (1 + ai.COUNT)
+    assert ids_on_board(client) == []
+
+
+def test_nothing_to_undo_is_409(client):
+    assert client.post("/api/history/undo").status_code == 409
+    assert client.post("/api/history/redo").status_code == 409
+
+
+def test_undo_and_redo_add(client):
+    make_theme(client, "Rage")
+    full = ids_on_board(client)
+
+    r = client.post("/api/history/undo")
+    assert r.get_json()["done"] == 'add "Rage"'
+    assert ids_on_board(client) == []
+
+    client.post("/api/history/redo")
+    assert ids_on_board(client) == full  # same ids come back
+
+
+def test_undo_edit_restores_old_text(client):
+    root = make_theme(client)[0]
+    client.patch(f"/api/ideas/{root['id']}", json={"phrase": "Changed"})
+    client.post("/api/history/undo")
+    assert client.get(f"/api/ideas/{root['id']}").get_json()["phrase"] == "Gravity"
+    assert len(ids_on_board(client)) == 1 + ai.COUNT  # no duplicates
+
+
+def test_undo_delete_restores_subtree_and_links(client, fake_embed):
+    fire = make_theme(client, "Fire")[0]
+    flames = make_theme(client, "Flames")[0]
+    before = ids_on_board(client)
+
+    client.delete(f"/api/ideas/{fire['id']}")
+    client.post("/api/history/undo")
+
+    assert ids_on_board(client) == before
+    assert client.get(f"/api/ideas/{flames['id']}").get_json()["related_ids"] == [fire["id"]]
+
+
+def test_undo_delete_all(client):
+    make_theme(client, "A")
+    before = ids_on_board(client)
+    client.delete("/api/ideas")
+    client.post("/api/history/undo")
+    assert ids_on_board(client) == before
+
+
+def test_new_change_clears_redo(client):
+    make_theme(client, "A")
+    client.post("/api/history/undo")
+    assert client.get("/api/history").get_json()["redo"] == 'add "A"'
+    make_theme(client, "B")
+    assert client.get("/api/history").get_json() == {"undo": 'add "B"', "redo": None}

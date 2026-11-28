@@ -7,6 +7,7 @@ from flask import Flask, jsonify, request
 from pymongo import MongoClient
 
 import ai
+from history import History
 
 # static_folder="static" + static_url_path="" means files in app/static/
 # are served from the site root, e.g. static/app.js -> /app.js
@@ -16,7 +17,8 @@ app = Flask(__name__, static_folder="static", static_url_path="")
 # network, Compose makes that name resolve to the Mongo container.
 mongo = MongoClient(os.environ.get("MONGO_URL", "mongodb://mongo:27017"))
 db = mongo[os.environ.get("MONGO_DB", "idea_board")]  # tests use a separate DB
-ideas = db["ideas"]  # our one collection
+ideas = db["ideas"]  # every card on the board
+history = History(ideas, db["history"])  # undo/redo snapshots (see history.py)
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -175,6 +177,7 @@ def create_idea():
     except ai.SuggestionError as e:
         errors.append(str(e))
 
+    history.record(f'add "{root["phrase"]}"', before=[], after=created)
     return jsonify(created=[to_json(d) for d in created],
                    ai_error="; ".join(errors) or None), 201
 
@@ -189,6 +192,7 @@ def expand_idea(id_str):
         children = spawn_children(parent)
     except ai.SuggestionError as e:
         return jsonify(error=f"AI suggestion failed: {e}"), 502
+    history.record(f'expand "{parent["phrase"]}"', before=[], after=children)
     return jsonify(created=[to_json(d) for d in children]), 201
 
 
@@ -205,7 +209,9 @@ def update_idea(id_str):
         return jsonify(error="Nothing to update"), 400
 
     ideas.update_one({"_id": doc["_id"]}, {"$set": fields})
-    return jsonify(to_json(ideas.find_one({"_id": doc["_id"]})))
+    updated = ideas.find_one({"_id": doc["_id"]})
+    history.record(f'edit "{doc["phrase"]}"', before=[doc], after=[updated])
+    return jsonify(to_json(updated))
 
 
 @app.delete("/api/ideas/<id_str>")
@@ -225,12 +231,56 @@ def delete_idea(id_str):
         level = [c["_id"] for c in ideas.find({"parent_id": {"$in": level}}, {"_id": 1})]
         to_delete += level
 
+    # Snapshot for undo: the subtree, plus surviving themes that link to it
+    # (their related_ids change below, so undo has to restore them too).
+    subtree = list(ideas.find({"_id": {"$in": to_delete}}))
+    linked = {"related_ids": {"$in": to_delete}, "_id": {"$nin": to_delete}}
+    linked_before = list(ideas.find(linked))
+
     ideas.delete_many({"_id": {"$in": to_delete}})
     # Remove links from other themes that pointed at a deleted one.
     ideas.update_many({"related_ids": {"$in": to_delete}},
                       {"$pull": {"related_ids": {"$in": to_delete}}})
+
+    linked_after = list(ideas.find({"_id": {"$in": [d["_id"] for d in linked_before]}}))
+    history.record(f'delete "{doc["phrase"]}"', before=subtree + linked_before, after=linked_after)
     # Return the ids so the frontend can remove exactly those nodes.
     return jsonify(deleted=[str(i) for i in to_delete])
+
+
+@app.delete("/api/ideas")
+def delete_all():
+    """DELETE every card (undoable)."""
+    everything = list(ideas.find())
+    if not everything:
+        return jsonify(deleted=0)
+    ideas.delete_many({})
+    history.record("delete all", before=everything, after=[])
+    return jsonify(deleted=len(everything))
+
+
+# --- History (undo / redo) -------------------------------------------------
+
+@app.get("/api/history")
+def history_status():
+    """READ what Undo/Redo would do: {"undo": label or null, "redo": ...}."""
+    return jsonify(history.status())
+
+
+@app.post("/api/history/undo")
+def undo():
+    label = history.undo()
+    if label is None:
+        return jsonify(error="Nothing to undo"), 409  # 409 Conflict: not possible right now
+    return jsonify(done=label, **history.status())
+
+
+@app.post("/api/history/redo")
+def redo():
+    label = history.redo()
+    if label is None:
+        return jsonify(error="Nothing to redo"), 409
+    return jsonify(done=label, **history.status())
 
 
 # --- Stats -----------------------------------------------------------------
