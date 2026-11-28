@@ -1,0 +1,91 @@
+# Prompt log
+
+Exact prompts used to build this project (needed for README question 2).
+Paste each new prompt under the right section as you go.
+
+## Planning chat (Claude, 2026-11-28)
+<!-- TODO (Jake): paste your prompts from the planning chat here -->
+Build something cool with AI! Alternative formats
+Due Sunday by 8pm Points 50 Submitting a text entry box, a website url, a media recording, or a file upload
+(1) Build an MVP web app that demonstrates a meaningful feature powered by the student’s chosen AI tool(s). The stack must include:
+
+Docker: App runs via Docker (single docker-compose.yml or multi-container setup).
+Flask: Backend API server using Flask.
+Javascript + AJAX: Frontend uses vanilla JS (or minimal framework) to call API endpoints asynchronously.
+MongoDB: Persist application data (users, items, logs, results, etc.).
+REST: Design a clear REST API for the app (CRUD operations at minimum).
+UX: Deliver a simple, usable UI -- think flow, clarity, feedback, loading states, validation.
+(2) Suggested AI tool choices (pick one)
+Students may use any AI tool(s) they prefer for idea generation, prototyping, code-assist, or model hosting. Non-exhaustive examples:
+OpenAI (ChatGPT, GPT-4o family) -- code generation, debugging, natural language for prompts.
+Claude (Anthropic) -- reasoning and coding help.
+GitHub Copilot -- in-editor code completion.
+Hugging Face Inference & Spaces -- host or call models for NLP / image tasks.
+Replicate -- run existing models (e.g., image, audio).
+LangChain / LlamaIndex -- connect models to external data.
+Stable Diffusion / Midjourney -- image assets / illustrations for UX.
+Google Vertex AI -- managed model deployment (if available).
+Any open-source model you can run locally (Llama, Mistral, etc.) -- optional.
+Students should state which AI tool(s) they used and exactly how in the README.
+
+(3) Submission instructions (exact)
+Bitbucket repo
+Upload entire project code to Bitbucket.
+
+Share the repository URL by the deadline (same pattern used for prior projects).
+
+DO NOT include any real credentials (no credential.ini with secrets). A sample credentials file with placeholders is fine.
+
+README file -- must answer the questions listed under (4) below.
+
+Video demo
+
+Record a short video (2-3 minutes max.) demonstrating the app.
+
+Upload the video to Canvas and include the Canvas link in the repo's README.
+(4) README -- required contents and questions
+
+The README must be well-written and include the following sections:
+Project title and one-sentence summary.
+
+Tech stack (explicit: Docker, Flask version, MongoDB version, JS libs).
+
+How to run locally (exact commands; e.g., docker-compose up --build, ports used).
+
+How to run tests (if any).
+
+Bitbucket URL (top of README).
+
+Canvas video link.
+
+Answer these questions in plain text (required):
+What is cool about your project? (Be concrete: what makes it unique or interesting?)
+What AI tool(s) did you use, and for what specific tasks (e.g., prompt generation, code completion, text generation, model inference)? Include exact prompts or model endpoints you used (if not secret).
+What did you learn by applying the code / building the project?
+What were the main technical challenges? How did you solve them?
+(5) Suggested project ideas (pick one or invent your own)
+
+Pick something small but polished that showcases AI integration + good UX. Here are some "examples." Please free to pick one from these examples or build you own (and note that you need not have AI in the software).
+
+AI FAQ assistant builder -- input a product doc, query via natural language, store Q/A pairs.
+Smart idea board -- user submits an idea, AI expands into a 1-paragraph pitch + tags; save/query ideas.
+Image prompt optimizer -- user types a free prompt, AI suggests improved prompts; results saved.
+Code snippet explainer -- paste code, AI returns an explanation & TODOs; store history.
+Recipe recommender -- input ingredients, AI suggests recipes and stores favorites.
+News summarizer -- supply article links, AI summarises and stores summaries with tags.
+Chat with stored context -- simple chat UI where AI has access to a small MongoDB knowledge base for context.
+Sentiment-driven task prioritizer -- upload tasks, AI tags sentiment and suggests next actions.
+
+Okay this is the assignment I need to do. Put this into memory for this project. I'm going to need to follow all of this. Then we can brainstorm my project idea. I want to keep the scope low and simple and easy to test
+
+I ilke the game jam idea board. I basically want to throw a game jam idea, and then it makes a little web graphic (like obsidian graph) that populates some nearby suggested ideas.
+
+I'm not ocmfortable with the tools. Have used em in prior projects but mostly vibe coded. Docker is being installed on my laptop (its on my desktop and im not home until tonight at 8pm). For the runtime AI, up to you. My pc is powerful enough for it, just dont want to spend $.
+
+## Build session (Claude Code, Claude Opus 5.5, 2026-11-28)
+1. "This is for a project im working on. We're using github. This folder has the repo. Remember, keep the scope small but fulfill all the requirements"
+2. "A node should hode a short theme phrase and a description on the backside like a notecard. This is the demo machine the one with the laptop 4090. I can put in maybe 8 hours total. We can use AI as much as we want"
+3. "I had to install wsl and ubuntu and fix docker. all good now. try again where you left off"
+
+## Runtime model prompts (Ollama)
+<!-- Filled in during Step 4: the exact system/user prompt and JSON schema sent to the model -->

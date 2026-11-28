@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Game Jam Idea Board</title>
+</head>
+<body>
+  <h1>Game Jam Idea Board</h1>
+  <p id="status">Checking server...</p>
+  <script>
+    // Placeholder until Step 3: proves the page can call the API with AJAX.
+    fetch("/api/health")
+      .then(r => r.json())
+      .then(d => document.getElementById("status").textContent = "Server: " + d.status + ", Mongo: " + d.mongo)
+      .catch(e => document.getElementById("status").textContent = "Server unreachable: " + e);
+  </script>
+</body>
+</html>

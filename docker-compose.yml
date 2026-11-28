@@ -1,0 +1,22 @@
+# Two containers for now: the Flask web app and MongoDB.
+# (Ollama gets added as a third service in Step 4.)
+services:
+  web:
+    build: ./app            # builds the image from app/Dockerfile
+    ports:
+      - "5000:5000"         # host:container -> open http://localhost:5000
+    env_file: .env          # settings like MONGO_URL and AI_MODE (copy .env.example to .env)
+    volumes:
+      - ./app:/app          # mount your code so edits show up without rebuilding
+    depends_on:
+      - mongo
+
+  mongo:
+    image: mongo:8.0
+    ports:
+      - "27017:27017"       # optional: lets you peek at the DB with MongoDB Compass
+    volumes:
+      - mongo-data:/data/db # named volume = data survives `docker compose down`
+
+volumes:
+  mongo-data:
