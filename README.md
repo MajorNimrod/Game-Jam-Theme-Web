@@ -1,7 +1,7 @@
 # Game Jam Idea Board
 
-**Repository:** TODO_GITHUB_URL
-**Video demo (Canvas):** TODO_CANVAS_LINK
+**Repository:** [Github Repo](https://github.com/MajorNimrod/Game-Jam-Theme-Web)
+**Video demo (Canvas):** [Demo](https://uoregon-my.sharepoint.com/:v:/g/personal/jhouse_uoregon_edu/IQB_L39GJBG2Sr-4pyFOCxpNAXhNPiApkN-IxXBPN7aBjy4?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&amp;e=ZibHSV)
 
 Type a game jam theme and a local AI grows a web of related themes around it as flippable notecards. Themes you type are tagged by style, linked to similar themes and charted on a pie.
 
@@ -38,7 +38,7 @@ Type a game jam theme and a local AI grows a web of related themes around it as 
 **Requirements:** Docker Desktop and an NVIDIA GPU with about 6 GB of free VRAM (developed on an RTX 4090 Laptop GPU, Windows 11 + WSL 2). See [Running without a GPU](#running-without-a-gpu) if you don't have one.
 
 ```bash
-git clone TODO_GITHUB_URL
+git clone https://github.com/MajorNimrod/Game-Jam-Theme-Web
 cd <repo-folder>
 cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
 docker compose up --build
